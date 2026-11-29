@@ -167,6 +167,25 @@ returns. Three rules keep it honest:
    whose password is literally a placeholder. The chokepoint stays exactly as strict.
 3. **Only `terraform.tfvars` and `*.auto.tfvars` count** as supplying a value.
 
+**A placed value is one the provider accepts.** A list feeding `cidr_blocks` given two words failed
+the provider's own CIDR check, so the plan failed and no plan rule ran on a correct project. Each
+value is now chosen, in this order, from the variable's `validation` blocks (the first value a
+`contains([...])` allows, a CIDR or ARN check, a length bound), from the attribute it is assigned to
+(`cidr_blocks`, `*_arn`, `region`, `availability_zones`, `vpc_id`, `instance_type` and others), from
+its name, and from its type. Each kind is picked so that it does not itself make a rule fire: a
+private CIDR (`10.255.0.0/24`), an ARN in the documentation account (`123456789012`). The response's
+`placedValues` names every value placed.
+
+**A placeholder does not pass for the deployer's value.** A rule that reads an attribute set from a
+placed value judged the placeholder, not what the deployer will supply: `cidr_blocks =
+var.allowed_cidrs` given `10.255.0.0/24` is not open ingress, and the real ranges may be
+`0.0.0.0/0`. `placeholderJudged` lists each attribute a rule's verdict reads that a placed value
+set (`address`, `attribute`, `variable`, and the `rules` that read it), from the plan's
+`configuration`, nested blocks and module inputs included, and the message says the deployer's value
+is unchecked. Each rule declares the attributes it reads, by resource type, as `reads`. `null` there means the plan
+carried no configuration, so which attributes the placed values set is not known. A plan that still
+fails is refused as before, with the placed values named.
+
 Measured effect: a config with an unencrypted, publicly-accessible RDS instance now returns both
 findings on a machine with no AWS account at all.
 
