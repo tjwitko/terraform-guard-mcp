@@ -160,6 +160,9 @@ const rules = [
     provider: "aws",
     kind: "aggregate",
     resourceTypes: ["aws_s3_bucket"],
+    // The attributes, by resource type, this rule's verdict reads: a placed value setting one is a
+    // placeholder this rule judged (lib/placeholder-judged.mjs).
+    reads: { aws_s3_bucket_public_access_block: ["block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets", "bucket"] },
     description:
       "Every S3 bucket must have a companion aws_s3_bucket_public_access_block with all four " +
       "block/ignore/restrict attributes true — blocking public access is not an attribute on " +
@@ -217,6 +220,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_security_group", "aws_vpc_security_group_ingress_rule"],
+    reads: { aws_security_group: ["ingress"], aws_vpc_security_group_ingress_rule: ["cidr_ipv4", "cidr_ipv6", "from_port", "to_port", "ip_protocol"] },
     description:
       "Flags ingress rules open to 0.0.0.0/0 or ::/0 on a sensitive port (SSH/RDP/common " +
       "database ports) or with no port restriction at all. Covers both the classic inline " +
@@ -287,6 +291,7 @@ const rules = [
       "aws_ecr_repository_policy",
       "aws_secretsmanager_secret_policy",
     ],
+    reads: { aws_iam_policy: ["policy"], aws_iam_role_policy: ["policy"], aws_iam_policy_document: ["statement", "source_policy_documents", "override_policy_documents"], aws_s3_bucket_policy: ["policy"], aws_sqs_queue_policy: ["policy"], aws_sns_topic_policy: ["policy"], aws_ecr_repository_policy: ["policy"], aws_secretsmanager_secret_policy: ["policy"] },
     description:
       'Flags policy documents containing Action: "*", Principal: "*", or a Principal ARN whose ' +
       "account field is a wildcard (which grants access to any AWS account). Covers identity-based " +
@@ -317,6 +322,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_db_instance", "aws_rds_cluster_instance"],
+    reads: { aws_db_instance: ["publicly_accessible"], aws_rds_cluster_instance: ["publicly_accessible"] },
     description: 'Flags publicly_accessible = true. Verified default is false (safe) — absence is NOT flagged.',
     check(resource) {
       const after = resource.change.after || {};
@@ -338,6 +344,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_db_instance"],
+    reads: { aws_db_instance: ["storage_encrypted"] },
     description: "Flags storage_encrypted !== true. Verified default is false (unsafe) — absence IS flagged.",
     check(resource) {
       const after = resource.change.after || {};
@@ -359,6 +366,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_kms_key"],
+    reads: { aws_kms_key: ["enable_key_rotation"] },
     description: "Flags enable_key_rotation !== true. Verified default is false — absence IS flagged.",
     check(resource) {
       const after = resource.change.after || {};
@@ -380,6 +388,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_instance"],
+    reads: { aws_instance: ["metadata_options"] },
     description:
       'Flags metadata_options.http_tokens explicitly set to "optional". Unlike its sibling ' +
       "attributes, the provider docs state no Terraform-level default for http_tokens — the " +
@@ -407,6 +416,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_iam_access_key"],
+    reads: {},
     description:
       "Flags creation of an aws_iam_access_key. This resource exists only to mint a permanent " +
       "credential — there is no secure configuration of it, so unlike every other rule here it " +
@@ -435,6 +445,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_iam_user"],
+    reads: {},
     description:
       "Flags aws_iam_user. An IAM user is a durable principal authenticated by something it " +
       "holds — a password or an access key — which is what workload identity replaces. Human " +
@@ -464,6 +475,7 @@ const rules = [
       "aws_iam_user_policy_attachment",
       "aws_iam_group_policy_attachment",
     ],
+    reads: { aws_iam_role_policy_attachment: ["role", "policy_arn"], aws_iam_user_policy_attachment: ["user", "policy_arn"], aws_iam_group_policy_attachment: ["group", "policy_arn"] },
     description:
       "Flags two or more attachment resources binding the same managed policy to the same " +
       "principal. No correct configuration does this: the duplicates fight over one piece of " +
@@ -531,6 +543,7 @@ const rules = [
     provider: "aws",
     kind: "aggregate",
     resourceTypes: ["aws_s3_bucket"],
+    reads: { aws_s3_bucket: ["object_lock_enabled"], aws_s3_bucket_object_lock_configuration: ["bucket"] },
     description:
       "Flags an aws_s3_bucket_object_lock_configuration whose bucket was not created with " +
       "object_lock_enabled = true. Object Lock can only be turned on at bucket creation, so this " +
@@ -584,6 +597,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_s3_bucket_object_lock_configuration"],
+    reads: { aws_s3_bucket_object_lock_configuration: ["rule"] },
     description:
       "Flags a default_retention block that sets a period but no mode. The AWS API requires a " +
       "mode alongside days/years, so the apply fails — and until it does the configuration reads " +
@@ -614,6 +628,7 @@ const rules = [
     provider: "aws",
     kind: "aggregate",
     resourceTypes: ["aws_s3_bucket"],
+    reads: { aws_s3_bucket: ["object_lock_enabled"], aws_iam_role_policy_attachment: ["policy_arn"], aws_iam_user_policy_attachment: ["policy_arn"], aws_iam_group_policy_attachment: ["policy_arn"], aws_iam_policy: ["policy"], aws_iam_role_policy: ["policy"], aws_iam_policy_document: ["statement"], aws_s3_bucket_policy: ["policy"] },
     description:
       "Flags a plan that turns on S3 Object Lock while also granting a principal the permissions " +
       "that defeat it — deleting object versions, rewriting retention, or bypassing GOVERNANCE. " +
@@ -689,6 +704,7 @@ const rules = [
     provider: "aws",
     kind: "single",
     resourceTypes: ["aws_eks_cluster"],
+    reads: { aws_eks_cluster: ["vpc_config"] },
     description:
       "Flags an EKS cluster whose Kubernetes API server endpoint is reachable from 0.0.0.0/0. " +
       "This is the same exposure aws.network.sg-open-ingress-sensitive-port already blocks on, " +

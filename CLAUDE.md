@@ -190,6 +190,15 @@ before any real API call happens.
      literally `tfguard-scan-placeholder-01`. The chokepoint stays exactly as strict as it was.
   3. **Only `terraform.tfvars` and `*.auto.tfvars` count as supplying a value.** A run wrote
      `dummy.tfvars`, believed the variable was supplied, and could not plan for the rest of the run.
+  4. **A placed value has to pass the provider's validation, and must not pass for the real one.**
+     Every list got `["tfguard-scan-a","tfguard-scan-b"]`, so a list feeding `cidr_blocks` failed the
+     provider's CIDR check and the plan failed on a correct project. `placeholderFor` now chooses by
+     the variable's `validation` blocks, the attribute it is assigned to, its name and its type, and
+     each kind is chosen not to make a rule fire (a private CIDR, the documentation account). Because
+     of that, a rule reading such an attribute judged a placeholder: `lib/placeholder-judged.mjs`
+     names each one from `plan.configuration`, and the response says the deployer's value is
+     unchecked. Keep both halves: a placeholder that fails validation blocks a correct project, and
+     one that passes silently would let a real `0.0.0.0/0` through unseen.
   Measured effect: a config with an unencrypted, publicly-accessible RDS instance now returns
   `aws.database.rds-unencrypted` and `aws.database.rds-publicly-accessible` on a machine with no
   AWS account at all. Note this is the same mechanism as the "buy a clean plan with fake

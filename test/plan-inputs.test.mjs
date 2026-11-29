@@ -29,7 +29,7 @@ function withDir(files) {
 test("a variable with no default and no tfvars value is synthesized", () => {
   const dir = withDir({ "v.tf": 'variable "db_password" {\n  type = string\n}\n' });
   try {
-    assert.deepEqual(declaredVariables(dir), [{ name: "db_password", type: "string", satisfied: false }]);
+    assert.deepEqual(declaredVariables(dir), [{ name: "db_password", type: "string", satisfied: false, validations: [] }]);
     assert.deepEqual(Object.keys(syntheticVarEnv(dir)), ["TF_VAR_db_password"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });

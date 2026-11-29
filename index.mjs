@@ -26,6 +26,7 @@ import {
 import { assumeApplyRole, isScopedCredentialsConfigured } from "./lib/aws-credentials.mjs";
 import { scanTerraformSources } from "./lib/source-scan.mjs";
 import { planInputs, writeScanOverride, removeScanOverride } from "./lib/plan-inputs.mjs";
+import { placeholderJudged } from "./lib/placeholder-judged.mjs";
 import { findRemovedResources } from "./lib/resource-census.mjs";
 import { moduleArgumentHint } from "./lib/module-interface.mjs";
 import { storePlan, lookupPlan, consumePlan } from "./lib/plan-store.mjs";
@@ -371,7 +372,15 @@ server.tool(
         violationCount: sourceFindings.length,
         worstSeverity: sourceFindings.length ? worstSeverity(sourceFindings) : null,
         violations: sourceFindings,
-        message: `${preamble}${findingsText}\n\n${output}${regressionWarning}`,
+        // The values placed for variables with none, since a value the provider rejected is a cause
+        // to read first: give the variable its real value and plan again.
+        ...(inputs.injectedVariables.length ? { placedValues: inputs.placedValues } : {}),
+        message:
+          `${preamble}${findingsText}\n\n${output}` +
+          (inputs.injectedVariables.length
+            ? `\n\nValues placed for variables with none of their own: ${Object.entries(inputs.placedValues).map(([k, v]) => `${k} = ${v}`).join("; ")}. If the error names one, give that variable a real value (terraform.tfvars, *.auto.tfvars or TF_VAR_*).`
+            : "") +
+          regressionWarning,
       };
       return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }], isError: true };
     }
@@ -396,6 +405,21 @@ server.tool(
     // is absent from `after`, `after_unknown` and `configuration` alike — verified directly).
     const violations = [...evaluate(planJson, PROVIDER_PACKS), ...scanTerraformSources(resolvedDir)];
 
+    // What a rule judged on a placed value rather than the deployer's. A placeholder is chosen to pass
+    // the provider's validation without itself making a rule fire, so an attribute it sets was not
+    // checked for what a real value would expose, and the report says which (lib/placeholder-judged.mjs).
+    const judged = inputs.injectedVariables.length ? placeholderJudged(planJson, inputs.injectedVariables, PROVIDER_PACKS) : [];
+    const placed = Object.entries(inputs.placedValues || {}).map(([k, v]) => `${k} = ${v}`);
+    const judgedNote = !inputs.injectedVariables.length
+      ? ""
+      : judged === null
+        ? `\n\nThe plan carries no configuration to read, so which attributes the placed values set is not known: treat every attribute set from ${inputs.injectedVariables.join(", ")} as unchecked.`
+        : judged.length
+          ? `\n\nThese attributes a rule's verdict reads were set from a placed value, so the rule judged the placeholder and the deployer's value is unchecked: ` +
+            judged.map((j) => `${j.address} ${j.attribute} from var.${j.variable} (read by ${j.rules.join(", ")})`).join("; ") +
+            `. Give the variable its real value (terraform.tfvars, *.auto.tfvars or TF_VAR_*) and plan again to have it judged.`
+          : "";
+
     if (violations.length > 0) {
       // Never persisted for apply — the whole enforcement guarantee rests on there being no
       // path from "scan found violations" to "a plan file exists that terraform_apply could
@@ -407,9 +431,10 @@ server.tool(
         planScanned: true,
         violationCount: violations.length,
         worstSeverity: worstSeverity(violations),
-        message: formatRefusalMessage(violations) + regressionWarning,
+        message: formatRefusalMessage(violations) + judgedNote + regressionWarning,
         violations,
         removedSinceLastScan: removed,
+        ...(inputs.injectedVariables.length ? { placedValues: inputs.placedValues, placeholderJudged: judged } : {}),
       };
       return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }], isError: true };
     }
@@ -438,13 +463,19 @@ server.tool(
         resourcesScanned: resourceChanges.length,
         removedSinceLastScan: removed,
         scanOnlyInputs: { variables: inputs.injectedVariables, credentials: inputs.injectedCredentials },
+        placedValues: inputs.placedValues,
+        // null: the plan had no configuration to read, so which attributes were set from a placed
+        // value is not known. [] : none a rule checks.
+        placeholderJudged: judged,
         message:
           `Scanned clean: 0 violations across ${resourceChanges.length} resource change(s). ` +
           `Every plan-based rule ran.\n\nNo planId was issued, because this plan was only ` +
           `possible after supplying ${supplied.join(" and ")}. Terraform stores variable values in ` +
           `the plan file, so applying this one would deploy those placeholders. To get an ` +
           `applyable plan, give the variables real values (terraform.tfvars, *.auto.tfvars, or ` +
-          `TF_VAR_*) and make real credentials available, then plan again.` + regressionWarning,
+          `TF_VAR_*) and make real credentials available, then plan again.` +
+          (placed.length ? `\n\nValues placed: ${placed.join("; ")}.` : "") +
+          judgedNote + regressionWarning,
       };
       return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
     }
