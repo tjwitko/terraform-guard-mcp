@@ -42,7 +42,7 @@ It exists because a generated Terraform config shipped an S3 bucket policy grant
 ### Install
 
 ```bash
-npm install --save-dev github:tjwitko/terraform-guard-mcp#v1.1.3
+npm install --save-dev github:tjwitko/terraform-guard-mcp#v1.2.0
 ```
 
 ### Register it with an MCP client
