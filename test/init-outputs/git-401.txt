@@ -1,0 +1,17 @@
+Initializing the backend...
+
+Initializing modules...
+Downloading git::http://127.0.0.1:18402/platform/network.git?ref=v1.4.0 for net...
+
+Error: Failed to download module
+
+  on main.tf line 1:
+   1: module "net" {
+
+Could not download module "net" (main.tf:1) source code from
+"git::http://127.0.0.1:18402/platform/network.git?ref=v1.4.0": error
+downloading 'http://127.0.0.1:18402/platform/network.git?ref=v1.4.0':
+/usr/bin/git exited with 128: Cloning into '.terraform/modules/net'...
+fatal: could not read Username for 'http://127.0.0.1:18402': terminal prompts
+disabled
+

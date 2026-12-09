@@ -1,0 +1,11 @@
+Initializing the backend...
+
+Initializing modules...
+
+Error: Error accessing remote module registry
+
+  on main.tf line 1:
+   1: module "net" {
+
+Failed to retrieve available versions for module "net" (main.tf:1) from
+artifactory.corp.test: error looking up module versions: 401 Unauthorized.

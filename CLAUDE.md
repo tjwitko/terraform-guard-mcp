@@ -212,7 +212,7 @@ before any real API call happens.
   always reference their own bucket's ARN, that is the common case. The scan is deliberately a
   handful of unambiguous literal patterns, not an HCL parser; resist growing it into a second rule
   system. It also runs without credentials, so it's the only signal available on the failed-plan path.
-- **`.terraform` existing is not the same as `.terraform` being current.** `needsInit` only checks
+- **`.terraform` existing is not the same as `.terraform` being current.** `needsInit` only checked
   for the directory, so a module or provider added after the first init stayed uninstalled and
   every later validate/plan failed with an init-required error. That is not a hypothetical: in a
   real agent run the model read "Module not installed" as a defect in its own configuration and
@@ -220,6 +220,24 @@ before any real API call happens.
   resources on the way. `terraform_plan` now detects Terraform's own init-required signals via
   `looksLikeInitRequired`, re-initializes, and retries once. When a tool's error message is wrong,
   the caller does not get to find that out — it just acts on it.
+- **When init itself fails, init's error is the answer, not whatever validate says next.** A
+  configuration whose modules or providers come from a private registry (an internal Artifactory)
+  cannot be initialised on a machine with no token for that host. The first failed init left an
+  empty `.terraform/modules`, so later calls skipped init and reported validate's "Module not
+  installed", or "there is no package for … cached in .terraform/providers" (a wording the re-init
+  regex did not match), as schema errors to fix in the caller's own files. A user had to work
+  through four layers by hand to learn one host needed a token. Now `needsInit` also checks that the
+  providers the lock file selects are installed and that a root declaring modules has
+  `modules.json`; a failed init or re-init returns `unscannableReason: "init-failed"` with
+  `initFailure` (`lib/init-failure.mjs`): what could not be fetched, from which host, and whether the
+  cause is the machine's (`environment: true`: a credential, an untrusted CA, no route) or the
+  configuration's (a version that does not exist). The fix names Terraform's own mechanism:
+  `TF_TOKEN_<host>` with periods as `_` and hyphens as `__` (both checked against 1.15.8, the
+  registry received the header), or a `credentials` block, or git credentials for a `git::` source.
+  Init runs with `GIT_TERMINAL_PROMPT=0` so a git source cannot wait on a username prompt, and the
+  proxy, CA and SSH-agent variables are kept through env sanitization, since a proxy is how a
+  company machine reaches its registry. The wording patterns come from Terraform's real output,
+  kept verbatim in `test/init-outputs/`; add a capture there before widening one.
 - **`lib/resource-census.mjs` watches the trajectory, not the snapshot.** It records which
   resources a directory declared at each scan and reports anything that disappeared. The failure
   it exists for: a model fixing a validation error rewrote `main.tf` three times and silently

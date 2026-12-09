@@ -1,0 +1,12 @@
+Initializing the backend...
+
+Initializing modules...
+
+Error: Unresolvable module version constraint
+
+  on main.tf line 1:
+   1: module "net" {
+
+There is no available version of module
+"registry2.corp.test/platform/network/aws" (main.tf:1) which matches the
+given version constraint. The newest available version is 1.1.0.
