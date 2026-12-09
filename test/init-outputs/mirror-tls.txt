@@ -1,0 +1,19 @@
+Initializing the backend...
+
+Initializing provider plugins...
+- Finding hashicorp/aws versions matching "4.31.0"...
+
+Error: Failed to query available provider packages
+
+Could not retrieve the list of available versions for provider hashicorp/aws:
+failed to query provider mirror
+https://127.0.0.1:18443/api/terraform/providers/ for
+registry.terraform.io/hashicorp/aws: the request failed, please try again
+later: Get
+"https://127.0.0.1:18443/api/terraform/providers/registry.terraform.io/hashicorp/aws/index.json":
+tls: failed to verify certificate: x509: certificate signed by unknown
+authority
+
+To see which modules are currently depending on hashicorp/aws and what
+versions are specified, run the following command:
+    terraform providers

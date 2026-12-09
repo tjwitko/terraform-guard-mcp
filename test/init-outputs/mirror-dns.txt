@@ -1,0 +1,18 @@
+Initializing the backend...
+
+Initializing provider plugins...
+- Finding hashicorp/aws versions matching "4.31.0"...
+
+Error: Failed to query available provider packages
+
+Could not retrieve the list of available versions for provider hashicorp/aws:
+failed to query provider mirror
+https://artifactory.corp.test/api/terraform/providers/ for
+registry.terraform.io/hashicorp/aws: the request failed after 2 attempts,
+please try again later: Get
+"https://artifactory.corp.test/api/terraform/providers/registry.terraform.io/hashicorp/aws/index.json":
+dial tcp: lookup artifactory.corp.test: no such host
+
+To see which modules are currently depending on hashicorp/aws and what
+versions are specified, run the following command:
+    terraform providers

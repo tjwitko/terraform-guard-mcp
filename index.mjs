@@ -29,6 +29,7 @@ import { planInputs, writeScanOverride, removeScanOverride } from "./lib/plan-in
 import { placeholderJudged } from "./lib/placeholder-judged.mjs";
 import { findRemovedResources } from "./lib/resource-census.mjs";
 import { moduleArgumentHint } from "./lib/module-interface.mjs";
+import { describeInitFailure, initFailureText } from "./lib/init-failure.mjs";
 import { storePlan, lookupPlan, consumePlan } from "./lib/plan-store.mjs";
 import { formatRefusalMessage, worstSeverity } from "./lib/format.mjs";
 import { evaluate } from "./rules/engine.mjs";
@@ -47,7 +48,24 @@ import { PROVIDER_PACKS } from "./rules/index.mjs";
 // credential scoping would appear broken for entirely non-obvious reasons. Kept as a distinct
 // prefix rather than renaming to TF_GUARD_* so this server's config never sits inside
 // Terraform's own TF_ namespace.
-const EXACT_ALLOWLIST = ["PATH", "HOME"];
+// The proxy, CA and SSH-agent variables are how this machine reaches a private module registry or
+// provider mirror, and Terraform reads them: Go's HTTP client the proxy ones and, on Linux, the CA
+// ones; git, for a `git::` source over SSH, the agent socket. Deleted, `terraform init` behind a
+// company proxy could not reach the registry that the user's own shell reached, and the failure
+// read as the host being down.
+const EXACT_ALLOWLIST = [
+  "PATH",
+  "HOME",
+  "HTTPS_PROXY",
+  "HTTP_PROXY",
+  "NO_PROXY",
+  "https_proxy",
+  "http_proxy",
+  "no_proxy",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "SSH_AUTH_SOCK",
+];
 const PREFIX_ALLOWLIST = [/^AWS_/, /^ARM_/, /^AZURE_/, /^GOOGLE_/, /^GCLOUD_/, /^TF_/, /^TFGUARD_/];
 
 function sanitizeEnv() {
@@ -82,6 +100,35 @@ const server = new McpServer({
 // This deliberately reports NOTHING about security. Saying so is the whole point: a tool that
 // returns "valid" must not be mistaken for one that returns "safe", and the response says as much
 // on every call, including the clean one.
+// The refusal for a `terraform init` that failed: structured like the failed-plan one, so a caller
+// reads `planScanned` and `unscannableReason` rather than the prose, with what stopped init, from
+// which host, and the fix (lib/init-failure.mjs). The source scan still runs, since it needs neither
+// init nor credentials, and its findings are the caller's whatever stopped the plan.
+function initFailed(resolvedDir, init, regressionWarning = "") {
+  const said = init.stderr || init.stdout || "";
+  const described = describeInitFailure(said);
+  const sourceFindings = scanTerraformSources(resolvedDir);
+  const preamble =
+    `Refusing to plan-approve: terraform init failed, so no plan was made and THE PLAN-BASED ` +
+    `SECURITY RULES DID NOT RUN. Treat this configuration as unscanned, not as clean.` +
+    (described ? ` ${initFailureText(described)}` : "");
+  const findingsText = sourceFindings.length
+    ? `\n\nThe source scan DID find ${sourceFindings.length} issue(s):\n${formatRefusalMessage(sourceFindings)}`
+    : `\n\nThe source scan found no issues in the patterns it can check without a plan.`;
+  const report = {
+    ok: false,
+    workingDir: resolvedDir,
+    planScanned: false,
+    unscannableReason: "init-failed",
+    ...(described ? { initFailure: { kind: described.kind, environment: described.environment, host: described.host, subject: described.subject, fix: described.fix } } : {}),
+    violationCount: sourceFindings.length,
+    worstSeverity: sourceFindings.length ? worstSeverity(sourceFindings) : null,
+    violations: sourceFindings,
+    message: `${preamble}${findingsText}\n\nterraform init said:\n${said.slice(0, 4000)}${regressionWarning}`,
+  };
+  return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }], isError: true };
+}
+
 server.tool(
   "terraform_validate",
   "Check that a Terraform directory parses and matches the provider schemas. Fast, needs no cloud " +
@@ -109,10 +156,16 @@ server.tool(
           content: [
             {
               type: "text",
-              text:
-                `Could not initialise ${working_dir} for validation. This is usually a module ` +
-                `source that cannot be downloaded, or a provider version constraint with no ` +
-                `solution.\n\n${(init.stderr || init.stdout || "").slice(0, 2000)}`,
+              text: (() => {
+                const said = init.stderr || init.stdout || "";
+                const described = initFailureText(describeInitFailure(said));
+                return (
+                  `Could not initialise ${working_dir} for validation. ` +
+                  (described ||
+                    `This is usually a module source that cannot be downloaded, or a provider version constraint with no solution.`) +
+                  `\n\n${said.slice(0, 2000)}`
+                );
+              })(),
             },
           ],
           isError: true,
@@ -242,12 +295,7 @@ server.tool(
 
     if (needsInit(resolvedDir)) {
       const init = terraformInit(resolvedDir);
-      if (init.status !== 0) {
-        return {
-          content: [{ type: "text", text: `terraform init failed:\n${(init.stderr || init.stdout || "").slice(0, 4000)}` }],
-          isError: true,
-        };
-      }
+      if (init.status !== 0) return initFailed(resolvedDir, init);
     }
 
     // `validate` runs before `plan` because it needs no cloud credentials. Schema errors — a
@@ -270,7 +318,10 @@ server.tool(
     // than reporting a problem this server created.
     if (validate.status !== 0 && looksLikeInitRequired(validate.stdout || validate.stderr || "")) {
       const reinit = terraformInit(resolvedDir);
-      if (reinit.status === 0) validate = terraformValidate(resolvedDir);
+      // An init that fails here is the answer: reporting validate's "Module not installed" instead
+      // told the caller to fix a configuration that a missing credential had stopped.
+      if (reinit.status !== 0) return initFailed(resolvedDir, reinit, regressionWarning);
+      validate = terraformValidate(resolvedDir);
     }
     if (validate.status !== 0) {
       // Errors inside a downloaded module are not the caller's to fix. Saying "fix these schema

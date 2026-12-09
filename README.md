@@ -239,10 +239,26 @@ agent's shell can read too.
 | `TFGUARD_SESSION_DURATION` | `900` | STS session length |
 
 Environment sanitization here is **prefix-based** (`AWS_*`, `ARM_*`, `AZURE_*`, `GOOGLE_*`,
-`GCLOUD_*`, `TF_*`, `TFGUARD_*`, plus `PATH` and `HOME`) rather than the exact-name allowlist the
-sibling servers use. Terraform genuinely needs whatever cloud credentials your setup relies on, and
-those cannot be enumerated in advance. The point is to stop *unrelated* secrets from the parent
-process leaking through, not to deny Terraform what it needs.
+`GCLOUD_*`, `TF_*`, `TFGUARD_*`, plus `PATH`, `HOME`, the proxy variables `HTTPS_PROXY`,
+`HTTP_PROXY` and `NO_PROXY` in either case, `SSL_CERT_FILE`, `SSL_CERT_DIR` and `SSH_AUTH_SOCK`)
+rather than the exact-name allowlist the sibling servers use. Terraform genuinely needs whatever cloud
+credentials your setup relies on, and those cannot be enumerated in advance; and behind a company
+proxy, the proxy is how `terraform init` reaches a private registry. The point is to stop *unrelated*
+secrets from the parent process leaking through, not to deny Terraform what it needs.
+
+### Private registries and provider mirrors
+
+A module or provider on a private registry (an internal Artifactory, say) needs a token for that
+host. Without one, `terraform init` fails, and `terraform_plan` says so: `unscannableReason` is
+`"init-failed"`, and `initFailure` names what could not be fetched, the host, the cause, and the fix.
+The cause is `authentication`, `tls` (this machine does not trust the host's certificate), `network`
+(the host cannot be reached) or `version` (what the configuration asks for does not exist), and
+`environment` is true for the first three: the configuration is not at fault, and editing it will not
+help. For a registry or mirror host, the fix is Terraform's own: set `TF_TOKEN_<host>`, with each
+period in the host written as `_` and each hyphen as `__` (`TF_TOKEN_artifactory_example_com`), or add
+a `credentials "<host>" { token = "..." }` block to the Terraform CLI configuration. For a `git::`
+source it is a git credential for that host. Until init succeeds, no plan-based rule runs, and the
+response says the configuration is unscanned; the source scan, which needs no init, still runs.
 
 The plan store lives on disk under `~/Library/Application Support/terraform-guard-mcp/`, because an
 MCP stdio server can be restarted by its client mid-session and losing an approved-but-unapplied

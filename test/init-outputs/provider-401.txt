@@ -1,0 +1,15 @@
+Initializing the backend...
+
+Initializing provider plugins...
+- Finding artifactory.corp.test/corp/corp versions matching "1.0.0"...
+
+Error: Failed to query available provider packages
+
+Could not retrieve the list of available versions for provider
+artifactory.corp.test/corp/corp: host artifactory.corp.test requires
+authentication credentials
+
+To see which modules are currently depending on
+artifactory.corp.test/corp/corp and what versions are specified, run the
+following command:
+    terraform providers
