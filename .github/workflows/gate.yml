@@ -28,6 +28,9 @@ on:
   # Run it now, without pushing anything.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   gate:
     # Still named agent-gate: branch protection requires a check by this name, and renaming the job
