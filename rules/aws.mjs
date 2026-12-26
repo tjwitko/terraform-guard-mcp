@@ -14,6 +14,9 @@ import { makeViolation } from "./engine.mjs";
 // credentials and have no secure configuration.
 
 const SENSITIVE_PORTS = [22, 3389, 3306, 5432, 1433, 6379, 27017, 9200];
+// The services on those ports listen on TCP. Remote Desktop uses UDP as well.
+const SENSITIVE_UDP_PORTS = [3389];
+const isUdp = (protocol) => ["udp", "17"].includes(String(protocol).toLowerCase());
 
 // "-1" means every protocol on every port, and AWS ignores from_port/to_port entirely when it is
 // set — the documented convention is to write them as 0/0. That form was invisible here: 0/0 fails
@@ -30,7 +33,7 @@ function portRangeCoversSensitive(fromPort, toPort, protocol) {
   if (coversEverything(protocol)) return true;
   if (fromPort == null || toPort == null) return true; // unbounded/unresolved — treat conservatively as open
   if (fromPort <= 0 && toPort >= 65535) return true;
-  return SENSITIVE_PORTS.some((p) => p >= fromPort && p <= toPort);
+  return (isUdp(protocol) ? SENSITIVE_UDP_PORTS : SENSITIVE_PORTS).some((p) => p >= fromPort && p <= toPort);
 }
 
 function isOpenIpv4(cidrs) {
@@ -105,9 +108,9 @@ function findPolicyWildcard(doc) {
 // `mode = "COMPLIANCE"` directly under aws_s3_bucket_object_lock_configuration and took three
 // turns to recover. That was recorded at the time as the model's own nesting mistake; it was this
 // message's.
-const SG_INLINE_REMEDIATION =
+const inlineRemediation = (type) =>
   "cidr_blocks and ipv6_cidr_blocks live INSIDE the ingress block they belong to, not at the top " +
-  "level of aws_security_group:\n" +
+  `level of ${type}:\n` +
   "  ingress {\n" +
   "    from_port   = 443\n" +
   "    to_port     = 443\n" +
@@ -116,6 +119,102 @@ const SG_INLINE_REMEDIATION =
   "  }\n" +
   "or remove the rule if it is not needed. On the newer aws_vpc_security_group_ingress_rule " +
   "resource these are top-level cidr_ipv4/cidr_ipv6 instead.";
+
+// The settings that limit who can reach a Lightsail port. AWS lets every address in when none is set.
+const LIGHTSAIL_RANGES = ["cidrs", "ipv6_cidrs", "cidr_list_aliases"];
+const contradicts = (expression, value) => expression?.constant_value != null && expression.constant_value !== value;
+// Whether a planned port_info block was written with no range at all. The provider can fill the three in,
+// so the plan marks them unknown both when they are left out and when their value is not known until
+// apply: only the configuration tells the two apart, and the second is not a finding.
+function noRangeWritten(block, written) {
+  if (LIGHTSAIL_RANGES.some((k) => block[k] != null)) return false;
+  const ports = ["from_port", "to_port", "protocol"];
+  const same = written.filter((w) => !ports.some((k) => contradicts(w[k], block[k])));
+  const bare = same.filter((w) => !LIGHTSAIL_RANGES.some((k) => k in w));
+  return bare.some((w) => bare.length === same.length || ports.every((k) => w[k]?.constant_value != null));
+}
+
+// The resources read for an open port, and how to read each one's rules: the ranges allowed, the ports
+// and the protocol. Reading one shape only is how a plan passes with the port open in another.
+// test/ingress-resources.test.mjs holds the ones that name an address range to the provider's own
+// schema: each is read here or excused there, with the reason. A resource that opens a port without
+// naming a range, as aws_eks_node_group does, cannot be found that way and is added by hand.
+const inlineIngress = (type) => ({
+  reads: ["ingress"],
+  rules: (after) =>
+    (after.ingress || []).map((b, i) => ({ at: `ingress[${i}]`, v4: b.cidr_blocks, v6: b.ipv6_cidr_blocks, from: b.from_port, to: b.to_port, protocol: b.protocol })),
+  remediation: inlineRemediation(type),
+});
+const INGRESS = {
+  aws_security_group: inlineIngress("aws_security_group"),
+  aws_default_security_group: inlineIngress("aws_default_security_group"),
+  aws_security_group_rule: {
+    reads: ["type", "cidr_blocks", "ipv6_cidr_blocks", "from_port", "to_port", "protocol"],
+    // One resource for both directions. A rule whose source is another security group, a prefix list
+    // or itself has no range of its own here, so it is open to nobody else.
+    rules: (after) =>
+      after.type === "ingress"
+        ? [{ names: ["cidr_blocks", "ipv6_cidr_blocks"], v4: after.cidr_blocks, v6: after.ipv6_cidr_blocks, from: after.from_port, to: after.to_port, protocol: after.protocol }]
+        : [],
+    remediation:
+      "restrict cidr_blocks/ipv6_cidr_blocks to a known range, name another security group in " +
+      "source_security_group_id instead, or remove the rule if it is not needed",
+  },
+  aws_vpc_security_group_ingress_rule: {
+    reads: ["cidr_ipv4", "cidr_ipv6", "from_port", "to_port", "ip_protocol"],
+    rules: (after) => [
+      {
+        names: ["cidr_ipv4", "cidr_ipv6"],
+        v4: [after.cidr_ipv4],
+        v6: [after.cidr_ipv6],
+        actual: { v4: after.cidr_ipv4, v6: after.cidr_ipv6 },
+        from: after.from_port,
+        to: after.to_port,
+        protocol: after.ip_protocol,
+      },
+    ],
+    remediation: "restrict cidr_ipv4/cidr_ipv6 to a known range, or remove the rule if unneeded",
+  },
+  aws_lightsail_instance_public_ports: {
+    reads: ["port_info"],
+    rules: (after, { written }) =>
+      (after.port_info || []).map((b, i) => ({
+        at: `port_info[${i}]`,
+        v4: b.cidrs,
+        v6: b.ipv6_cidrs,
+        from: b.from_port,
+        to: b.to_port,
+        protocol: b.protocol,
+        ...(noRangeWritten(b, written("port_info")) && { noRange: true }),
+      })),
+    remediation:
+      "set cidrs and ipv6_cidrs inside the port_info block to a known range, or remove the block: " +
+      "the ports not listed are closed. Lightsail lets any address connect by default",
+  },
+  aws_gamelift_fleet: {
+    reads: ["ec2_inbound_permission"],
+    rules: (after) =>
+      (after.ec2_inbound_permission || []).map((b, i) => ({ at: `ec2_inbound_permission[${i}]`, v4: [b.ip_range], v6: [], from: b.from_port, to: b.to_port, protocol: b.protocol })),
+    remediation:
+      "set ip_range inside the ec2_inbound_permission block to a known range, or narrow from_port and " +
+      "to_port to the ports the game server listens on",
+  },
+  // No range and no port: AWS opens SSH to 0.0.0.0/0, or Remote Desktop on Windows, on every node when a
+  // key is set and no security group is named.
+  aws_eks_node_group: {
+    reads: ["remote_access"],
+    rules: (after, { unknown }) =>
+      (after.remote_access || []).flatMap((b, i) => {
+        const u = unknown.remote_access?.[i] || {};
+        const set = (k) => (Array.isArray(b[k]) ? b[k].length > 0 : b[k] != null) || Boolean(u[k]);
+        if (!set("ec2_ssh_key") || set("source_security_group_ids")) return [];
+        return [{ at: `remote_access[${i}]`, from: 22, to: 22, protocol: "tcp", message: "has an ec2_ssh_key and no source_security_group_ids: AWS opens port 22 (3389 on Windows nodes) to 0.0.0.0/0" }];
+      }),
+    remediation:
+      "name the security groups allowed to connect in source_security_group_ids, inside the " +
+      "remote_access block, or remove the block if nobody signs in to the nodes",
+  },
+};
 
 const OBJECT_LOCK_MODE_REMEDIATION =
   "mode sits two blocks deep, inside rule { default_retention { ... } } -- not directly under " +
@@ -219,56 +318,34 @@ const rules = [
     severity: "critical",
     provider: "aws",
     kind: "single",
-    resourceTypes: ["aws_security_group", "aws_vpc_security_group_ingress_rule"],
-    reads: { aws_security_group: ["ingress"], aws_vpc_security_group_ingress_rule: ["cidr_ipv4", "cidr_ipv6", "from_port", "to_port", "ip_protocol"] },
+    resourceTypes: Object.keys(INGRESS),
+    reads: Object.fromEntries(Object.entries(INGRESS).map(([type, { reads }]) => [type, reads])),
     description:
       "Flags ingress rules open to 0.0.0.0/0 or ::/0 on a sensitive port (SSH/RDP/common " +
-      "database ports) or with no port restriction at all. Covers both the classic inline " +
-      "aws_security_group ingress block and the newer per-rule aws_vpc_security_group_ingress_rule " +
-      "resource (AWS provider v5+) — a plan using only one shape would be invisible to a rule " +
-      "checking only the other.",
-    check(resource) {
-      const after = resource.change.after || {};
-      const violations = [];
-
-      if (resource.type === "aws_security_group") {
-        (after.ingress || []).forEach((block, i) => {
-          const openV4 = isOpenIpv4(block.cidr_blocks);
-          const openV6 = isOpenIpv6(block.ipv6_cidr_blocks);
-          if ((openV4 || openV6) && portRangeCoversSensitive(block.from_port, block.to_port, block.protocol)) {
-            violations.push(
-              makeViolation(rules[1], resource, {
-                message:
-                  `ingress[${i}] allows ${openV4 ? "0.0.0.0/0" : "::/0"} on ` +
-                  (coversEverything(block.protocol)
-                    ? `every port and every protocol`
-                    : `port ${block.from_port}-${block.to_port}`),
-                remediation: SG_INLINE_REMEDIATION,
-                attribute: `ingress[${i}]`,
-                actualValue: openV4 ? block.cidr_blocks : block.ipv6_cidr_blocks,
-              })
-            );
-          }
-        });
-      } else if (resource.type === "aws_vpc_security_group_ingress_rule") {
-        const openV4 = after.cidr_ipv4 === "0.0.0.0/0";
-        const openV6 = after.cidr_ipv6 === "::/0";
-        if ((openV4 || openV6) && portRangeCoversSensitive(after.from_port, after.to_port, after.ip_protocol)) {
-          violations.push(
-            makeViolation(rules[1], resource, {
-              message:
-              `allows ${openV4 ? after.cidr_ipv4 : after.cidr_ipv6} on ` +
-              (coversEverything(after.ip_protocol)
-                ? `every port and every protocol`
-                : `port ${after.from_port}-${after.to_port}`),
-              remediation: "restrict cidr_ipv4/cidr_ipv6 to a known range, or remove the rule if unneeded",
-              attribute: openV4 ? "cidr_ipv4" : "cidr_ipv6",
-              actualValue: openV4 ? after.cidr_ipv4 : after.cidr_ipv6,
-            })
-          );
-        }
-      }
-      return violations;
+      "database ports; over UDP, RDP only) or with no port restriction at all, in these resources: " +
+      "the ingress block of aws_security_group and aws_default_security_group, " +
+      "aws_security_group_rule with type = \"ingress\", aws_vpc_security_group_ingress_rule, " +
+      "aws_lightsail_instance_public_ports (also when no range is set), the ec2_inbound_permission " +
+      "of aws_gamelift_fleet, and the remote_access of aws_eks_node_group when it has a key and no " +
+      "source security group.",
+    check(resource, index) {
+      const { rules: read, remediation } = INGRESS[resource.type];
+      const context = { unknown: resource.change.after_unknown || {}, written: (block) => index.writtenBlocks(resource, block) };
+      return read(resource.change.after || {}, context)
+        .map((r) => ({ ...r, open: r.message || r.noRange ? "any" : isOpenIpv4(r.v4) ? "v4" : isOpenIpv6(r.v6) ? "v6" : null }))
+        .filter((r) => r.open && portRangeCoversSensitive(r.from, r.to, r.protocol))
+        .map((r) =>
+          makeViolation(rules[1], resource, {
+            message:
+              (r.at ? `${r.at} ` : "") +
+              (r.message ||
+                (r.noRange ? "sets no address range on " : `allows ${r.open === "v4" ? "0.0.0.0/0" : "::/0"} on `) +
+                  (coversEverything(r.protocol) ? "every port and every protocol" : `port ${r.from}-${r.to}`)),
+            remediation,
+            attribute: r.at || (r.open === "v4" ? r.names[0] : r.names[1]),
+            actualValue: (r.actual ? r.actual[r.open] : r[r.open]) ?? null,
+          })
+        );
     },
   },
   {
