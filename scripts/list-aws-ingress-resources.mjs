@@ -7,6 +7,10 @@
 // names something ingress or inbound, or when one object of it holds both an address range and a
 // port. test/ingress-resources.test.mjs then fails on any listed resource that
 // aws.network.sg-open-ingress-sensitive-port neither reads nor is excused from, with the reason.
+//
+// What it cannot see: a resource that opens a port without naming a range, because AWS picks the range
+// (aws_eks_node_group with an SSH key), and one whose rule is inside a JSON or free-text argument.
+// Those have to be found in the AWS documentation and added by hand.
 import { readFileSync } from "fs";
 import path from "path";
 import { pathToFileURL } from "url";

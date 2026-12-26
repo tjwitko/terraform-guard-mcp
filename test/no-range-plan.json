@@ -1,0 +1,970 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.15.8",
+ "resource_changes": [
+  {
+   "address": "aws_eks_node_group.key_unknown",
+   "mode": "managed",
+   "type": "aws_eks_node_group",
+   "name": "key_unknown",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "remote_access": [
+      {
+       "source_security_group_ids": null
+      }
+     ]
+    },
+    "after_unknown": {
+     "remote_access": [
+      {
+       "ec2_ssh_key": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_eks_node_group.known_group",
+   "mode": "managed",
+   "type": "aws_eks_node_group",
+   "name": "known_group",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "remote_access": [
+      {
+       "ec2_ssh_key": "k",
+       "source_security_group_ids": [
+        "sg-1"
+       ]
+      }
+     ]
+    },
+    "after_unknown": {
+     "remote_access": [
+      {
+       "source_security_group_ids": [
+        false
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_eks_node_group.no_key",
+   "mode": "managed",
+   "type": "aws_eks_node_group",
+   "name": "no_key",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "remote_access": []
+    },
+    "after_unknown": {
+     "remote_access": []
+    }
+   }
+  },
+  {
+   "address": "aws_eks_node_group.open",
+   "mode": "managed",
+   "type": "aws_eks_node_group",
+   "name": "open",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "remote_access": [
+      {
+       "ec2_ssh_key": "k",
+       "source_security_group_ids": null
+      }
+     ]
+    },
+    "after_unknown": {
+     "remote_access": [
+      {}
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_eks_node_group.unknown_group",
+   "mode": "managed",
+   "type": "aws_eks_node_group",
+   "name": "unknown_group",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "remote_access": [
+      {
+       "ec2_ssh_key": "k"
+      }
+     ]
+    },
+    "after_unknown": {
+     "remote_access": [
+      {
+       "source_security_group_ids": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_eks_node_group.windows",
+   "mode": "managed",
+   "type": "aws_eks_node_group",
+   "name": "windows",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "remote_access": [
+      {
+       "ec2_ssh_key": "k",
+       "source_security_group_ids": null
+      }
+     ]
+    },
+    "after_unknown": {
+     "remote_access": [
+      {}
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.alias",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "alias",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "cidr_list_aliases": [
+        "lightsail-connect"
+       ],
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": [
+        false
+       ],
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.dynamic_set",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "dynamic_set",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.dynamic_unset",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "dynamic_unset",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      },
+      {
+       "from_port": 80,
+       "protocol": "tcp",
+       "to_port": 80
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      },
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.each[\"x\"]",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "each",
+   "index": "x",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.each[\"y\"]",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "each",
+   "index": "y",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.null_var",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "null_var",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.unknown",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "unknown",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "aws_lightsail_instance_public_ports.written",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "written",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 22,
+       "protocol": "tcp",
+       "to_port": 22
+      },
+      {
+       "from_port": 443,
+       "protocol": "tcp",
+       "to_port": 443
+      },
+      {
+       "cidrs": [
+        "10.0.0.0/8"
+       ],
+       "from_port": 3389,
+       "protocol": "tcp",
+       "to_port": 3389
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      },
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      },
+      {
+       "cidr_list_aliases": true,
+       "cidrs": [
+        false
+       ],
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "module.m.aws_lightsail_instance_public_ports.p",
+   "module_address": "module.m",
+   "mode": "managed",
+   "type": "aws_lightsail_instance_public_ports",
+   "name": "p",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "before": null,
+    "after": {
+     "port_info": [
+      {
+       "from_port": 0,
+       "protocol": "all",
+       "to_port": 65535
+      }
+     ]
+    },
+    "after_unknown": {
+     "port_info": [
+      {
+       "cidr_list_aliases": true,
+       "cidrs": true,
+       "ipv6_cidrs": true
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "configuration": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_eks_node_group.key_unknown",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "key_unknown",
+     "expressions": {
+      "cluster_name": {
+       "constant_value": "c"
+      },
+      "node_role_arn": {
+       "references": [
+        "local.role"
+       ]
+      },
+      "remote_access": [
+       {
+        "ec2_ssh_key": {
+         "references": [
+          "aws_key_pair.k.key_name",
+          "aws_key_pair.k"
+         ]
+        }
+       }
+      ],
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 1
+        },
+        "max_size": {
+         "constant_value": 1
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "constant_value": [
+        "subnet-1"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_eks_node_group.known_group",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "known_group",
+     "expressions": {
+      "cluster_name": {
+       "constant_value": "c"
+      },
+      "node_role_arn": {
+       "references": [
+        "local.role"
+       ]
+      },
+      "remote_access": [
+       {
+        "ec2_ssh_key": {
+         "constant_value": "k"
+        },
+        "source_security_group_ids": {
+         "constant_value": [
+          "sg-1"
+         ]
+        }
+       }
+      ],
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 1
+        },
+        "max_size": {
+         "constant_value": 1
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "constant_value": [
+        "subnet-1"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_eks_node_group.no_key",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "no_key",
+     "expressions": {
+      "cluster_name": {
+       "constant_value": "c"
+      },
+      "node_role_arn": {
+       "references": [
+        "local.role"
+       ]
+      },
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 1
+        },
+        "max_size": {
+         "constant_value": 1
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "constant_value": [
+        "subnet-1"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_eks_node_group.open",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "open",
+     "expressions": {
+      "cluster_name": {
+       "constant_value": "c"
+      },
+      "node_role_arn": {
+       "references": [
+        "local.role"
+       ]
+      },
+      "remote_access": [
+       {
+        "ec2_ssh_key": {
+         "constant_value": "k"
+        }
+       }
+      ],
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 1
+        },
+        "max_size": {
+         "constant_value": 1
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "constant_value": [
+        "subnet-1"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_eks_node_group.unknown_group",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "unknown_group",
+     "expressions": {
+      "cluster_name": {
+       "constant_value": "c"
+      },
+      "node_role_arn": {
+       "references": [
+        "local.role"
+       ]
+      },
+      "remote_access": [
+       {
+        "ec2_ssh_key": {
+         "constant_value": "k"
+        },
+        "source_security_group_ids": {
+         "references": [
+          "aws_security_group.new.id",
+          "aws_security_group.new"
+         ]
+        }
+       }
+      ],
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 1
+        },
+        "max_size": {
+         "constant_value": 1
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "constant_value": [
+        "subnet-1"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_eks_node_group.windows",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "windows",
+     "expressions": {
+      "ami_type": {
+       "constant_value": "WINDOWS_CORE_2022_x86_64"
+      },
+      "cluster_name": {
+       "constant_value": "c"
+      },
+      "node_role_arn": {
+       "references": [
+        "local.role"
+       ]
+      },
+      "remote_access": [
+       {
+        "ec2_ssh_key": {
+         "constant_value": "k"
+        },
+        "source_security_group_ids": {
+         "constant_value": []
+        }
+       }
+      ],
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 1
+        },
+        "max_size": {
+         "constant_value": 1
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "constant_value": [
+        "subnet-1"
+       ]
+      }
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.alias",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "alias",
+     "expressions": {
+      "instance_name": {
+       "constant_value": "c"
+      },
+      "port_info": [
+       {
+        "cidr_list_aliases": {
+         "constant_value": [
+          "lightsail-connect"
+         ]
+        },
+        "from_port": {
+         "constant_value": 22
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 22
+        }
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.dynamic_set",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "dynamic_set",
+     "expressions": {
+      "instance_name": {
+       "constant_value": "f"
+      }
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.dynamic_unset",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "dynamic_unset",
+     "expressions": {
+      "instance_name": {
+       "constant_value": "e"
+      }
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.each",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "each",
+     "expressions": {
+      "instance_name": {
+       "references": [
+        "each.key"
+       ]
+      },
+      "port_info": [
+       {
+        "from_port": {
+         "constant_value": 22
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 22
+        }
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.null_var",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "null_var",
+     "expressions": {
+      "instance_name": {
+       "constant_value": "d"
+      },
+      "port_info": [
+       {
+        "cidrs": {
+         "references": [
+          "var.none"
+         ]
+        },
+        "from_port": {
+         "constant_value": 22
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 22
+        }
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.unknown",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "unknown",
+     "expressions": {
+      "instance_name": {
+       "constant_value": "b"
+      },
+      "port_info": [
+       {
+        "cidrs": {
+         "references": [
+          "aws_eip.new.public_ip",
+          "aws_eip.new"
+         ]
+        },
+        "from_port": {
+         "constant_value": 22
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 22
+        }
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_lightsail_instance_public_ports.written",
+     "mode": "managed",
+     "type": "aws_lightsail_instance_public_ports",
+     "name": "written",
+     "expressions": {
+      "instance_name": {
+       "constant_value": "a"
+      },
+      "port_info": [
+       {
+        "from_port": {
+         "constant_value": 22
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 22
+        }
+       },
+       {
+        "from_port": {
+         "constant_value": 443
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 443
+        }
+       },
+       {
+        "cidrs": {
+         "constant_value": [
+          "10.0.0.0/8"
+         ]
+        },
+        "from_port": {
+         "constant_value": 3389
+        },
+        "protocol": {
+         "constant_value": "tcp"
+        },
+        "to_port": {
+         "constant_value": 3389
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "module_calls": {
+    "m": {
+     "source": "./m",
+     "module": {
+      "resources": [
+       {
+        "address": "aws_lightsail_instance_public_ports.p",
+        "mode": "managed",
+        "type": "aws_lightsail_instance_public_ports",
+        "name": "p",
+        "expressions": {
+         "instance_name": {
+          "constant_value": "m"
+         },
+         "port_info": [
+          {
+           "from_port": {
+            "constant_value": 0
+           },
+           "protocol": {
+            "constant_value": "all"
+           },
+           "to_port": {
+            "constant_value": 65535
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

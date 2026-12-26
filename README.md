@@ -92,7 +92,7 @@ was written:
 | `aws.storage.s3-object-lock-not-enabled-on-bucket` | critical | an Object Lock configuration on a bucket that was not created with it — it cannot be turned on afterwards |
 | `aws.storage.s3-object-lock-retention-mode-missing` | critical | a default retention block setting a period but no mode |
 | `aws.storage.s3-object-lock-undermined-by-permissions` | critical | Object Lock enabled while a principal is granted the permissions that defeat it |
-| `aws.network.sg-open-ingress-sensitive-port` | critical | ingress from `0.0.0.0/0` / `::/0` on SSH, RDP or common database ports, or with no port restriction, in every resource that can carry an ingress rule: security groups (the VPC's default one included) and both kinds of separate rule, Lightsail public ports, GameLift fleets |
+| `aws.network.sg-open-ingress-sensitive-port` | critical | ingress from `0.0.0.0/0` / `::/0` on SSH, RDP or common database ports (over UDP, RDP only), or with no port restriction, in: security groups (the VPC's default one included) and both kinds of separate rule; Lightsail public ports, also when no range is set; GameLift fleets; EKS node groups with an SSH key and no source security group |
 | `aws.iam.wildcard-action-or-principal` | critical | `Action: "*"` or `Principal: "*"` — including a wildcard in an ARN's **account** field, which looks scoped and is not |
 | `aws.iam.access-key-created` | critical | an `aws_iam_access_key` at all. It exists only to mint a permanent credential, so there is no secure configuration to check — and the secret lands in Terraform state in plaintext |
 | `aws.iam.user-as-service-identity` | high | an `aws_iam_user` standing in for a workload identity |

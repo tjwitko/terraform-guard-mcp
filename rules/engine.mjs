@@ -1,5 +1,5 @@
 import { sortBySeverity } from "../lib/format.mjs";
-import { buildReferenceIndex, referenceMatches, stripIndex } from "../lib/plan-references.mjs";
+import { buildReferenceIndex, buildWrittenIndex, referenceMatches, stripIndex } from "../lib/plan-references.mjs";
 
 // A resource whose ONLY action is "delete" won't exist after apply, so it can't be protecting
 // anything — excluding it from the index is what makes "the companion resource that protects
@@ -24,6 +24,7 @@ export function providerKey(providerName) {
 export function buildIndex(resourceChanges, configuration = null) {
   const all = resourceChanges.filter((r) => existsAfterApply(r.change));
   const references = buildReferenceIndex(configuration);
+  const written = buildWrittenIndex(configuration);
 
   return {
     all,
@@ -43,6 +44,13 @@ export function buildIndex(resourceChanges, configuration = null) {
         const refs = references.get(stripIndex(r.address))?.get(attribute);
         return refs ? referenceMatches(refs, target.address) : false;
       });
+    },
+    // The blocks called `name` in this resource, as written, for a rule that has to tell an attribute
+    // left out from one whose value is not known yet: the plan marks both unknown when the provider
+    // can fill the attribute in. Empty for a `dynamic` block, and for a plan with no configuration.
+    writtenBlocks(resource, name) {
+      const blocks = written?.get(stripIndex(resource.address))?.[name];
+      return Array.isArray(blocks) ? blocks : [];
     },
     byType(type) {
       return all.filter((r) => r.type === type);
