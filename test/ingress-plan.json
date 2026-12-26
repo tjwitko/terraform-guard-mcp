@@ -1,0 +1,360 @@
+{
+  "terraform_version": "1.15.8",
+  "resource_changes": [
+    {
+      "address": "aws_default_security_group.d",
+      "mode": "managed",
+      "type": "aws_default_security_group",
+      "name": "d",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "ingress": [
+            {
+              "cidr_blocks": [
+                "0.0.0.0/0"
+              ],
+              "description": "",
+              "from_port": 22,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "protocol": "tcp",
+              "security_groups": [],
+              "self": false,
+              "to_port": 22
+            }
+          ],
+          "revoke_rules_on_delete": false,
+          "tags": null,
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "after_unknown": {
+          "arn": true,
+          "description": true,
+          "egress": true,
+          "id": true,
+          "ingress": [
+            {
+              "cidr_blocks": [
+                false
+              ],
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": []
+            }
+          ],
+          "name": true,
+          "name_prefix": true,
+          "owner_id": true,
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "egress": [],
+          "ingress": [
+            {
+              "cidr_blocks": [
+                false
+              ],
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": []
+            }
+          ],
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_gamelift_fleet.g",
+      "mode": "managed",
+      "type": "aws_gamelift_fleet",
+      "name": "g",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "build_id": "build-1",
+          "description": null,
+          "ec2_inbound_permission": [
+            {
+              "from_port": 1,
+              "ip_range": "0.0.0.0/0",
+              "protocol": "TCP",
+              "to_port": 60000
+            }
+          ],
+          "ec2_instance_type": "c5.large",
+          "fleet_type": "ON_DEMAND",
+          "instance_role_arn": null,
+          "name": "g",
+          "new_game_session_protection_policy": "NoProtection",
+          "resource_creation_limit_policy": [],
+          "runtime_configuration": [
+            {
+              "game_session_activation_timeout_seconds": null,
+              "max_concurrent_game_session_activations": null,
+              "server_process": [
+                {
+                  "concurrent_executions": 1,
+                  "launch_path": "/local/game/x",
+                  "parameters": null
+                }
+              ]
+            }
+          ],
+          "script_id": null,
+          "tags": null,
+          "timeouts": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "build_arn": true,
+          "certificate_configuration": true,
+          "ec2_inbound_permission": [
+            {}
+          ],
+          "id": true,
+          "log_paths": true,
+          "metric_groups": true,
+          "operating_system": true,
+          "resource_creation_limit_policy": [],
+          "runtime_configuration": [
+            {
+              "server_process": [
+                {}
+              ]
+            }
+          ],
+          "script_arn": true,
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "certificate_configuration": [],
+          "ec2_inbound_permission": [
+            {}
+          ],
+          "log_paths": [],
+          "metric_groups": [],
+          "resource_creation_limit_policy": [],
+          "runtime_configuration": [
+            {
+              "server_process": [
+                {}
+              ]
+            }
+          ],
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_lightsail_instance_public_ports.p",
+      "mode": "managed",
+      "type": "aws_lightsail_instance_public_ports",
+      "name": "p",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "instance_name": "web",
+          "port_info": [
+            {
+              "cidrs": [
+                "0.0.0.0/0"
+              ],
+              "from_port": 22,
+              "protocol": "tcp",
+              "to_port": 22
+            }
+          ]
+        },
+        "after_unknown": {
+          "id": true,
+          "port_info": [
+            {
+              "cidr_list_aliases": true,
+              "cidrs": [
+                false
+              ],
+              "ipv6_cidrs": true
+            }
+          ]
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "port_info": [
+            {
+              "cidr_list_aliases": [],
+              "cidrs": [
+                false
+              ],
+              "ipv6_cidrs": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_security_group_rule.in",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "in",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_blocks": null,
+          "description": null,
+          "from_port": 5432,
+          "ipv6_cidr_blocks": [
+            "::/0"
+          ],
+          "prefix_list_ids": null,
+          "protocol": "tcp",
+          "security_group_id": "sg-0123456789abcdef0",
+          "self": false,
+          "timeouts": null,
+          "to_port": 5432,
+          "type": "ingress"
+        },
+        "after_unknown": {
+          "id": true,
+          "ipv6_cidr_blocks": [
+            false
+          ],
+          "security_group_rule_id": true,
+          "source_security_group_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "ipv6_cidr_blocks": [
+            false
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_security_group_rule.out",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "out",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_blocks": [
+            "0.0.0.0/0"
+          ],
+          "description": null,
+          "from_port": 0,
+          "ipv6_cidr_blocks": null,
+          "prefix_list_ids": null,
+          "protocol": "-1",
+          "security_group_id": "sg-0123456789abcdef0",
+          "self": false,
+          "timeouts": null,
+          "to_port": 0,
+          "type": "egress"
+        },
+        "after_unknown": {
+          "cidr_blocks": [
+            false
+          ],
+          "id": true,
+          "security_group_rule_id": true,
+          "source_security_group_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "cidr_blocks": [
+            false
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_security_group_rule.peer",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "peer",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_blocks": null,
+          "description": null,
+          "from_port": 22,
+          "ipv6_cidr_blocks": null,
+          "prefix_list_ids": null,
+          "protocol": "tcp",
+          "security_group_id": "sg-0123456789abcdef0",
+          "self": false,
+          "source_security_group_id": "sg-0123456789abcdef1",
+          "timeouts": null,
+          "to_port": 22,
+          "type": "ingress"
+        },
+        "after_unknown": {
+          "id": true,
+          "security_group_rule_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_security_group_rule.self",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "self",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "cidr_blocks": null,
+          "description": null,
+          "from_port": 0,
+          "ipv6_cidr_blocks": null,
+          "prefix_list_ids": null,
+          "protocol": "-1",
+          "security_group_id": "sg-0123456789abcdef0",
+          "self": true,
+          "timeouts": null,
+          "to_port": 0,
+          "type": "ingress"
+        },
+        "after_unknown": {
+          "id": true,
+          "security_group_rule_id": true,
+          "source_security_group_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    }
+  ]
+}
