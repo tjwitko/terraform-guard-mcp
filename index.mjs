@@ -565,7 +565,29 @@ server.tool(
       return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
     }
 
-    const meta = storePlan({ planFilePath: tmpPlanPath, workingDir: resolvedDir, resourceSummary });
+    let meta;
+    try {
+      meta = storePlan({ planFilePath: tmpPlanPath, workingDir: resolvedDir, resourceSummary });
+    } catch (error) {
+      // The scan ran and found nothing, so this is its result; what is missing is only the way to apply it.
+      const report = {
+        ok: true,
+        planId: null,
+        applyable: false,
+        planNotKept: error.message,
+        planScanned: true,
+        workingDir: resolvedDir,
+        resourceSummary,
+        resourcesScanned: resourceChanges.length,
+        removedSinceLastScan: removed,
+        message:
+          `Scanned clean: 0 violations across ${resourceChanges.length} resource change(s). Every plan-based ` +
+          `rule ran.\n\nNo planId was issued, because the plan could not be kept: ${error.message}. It was not ` +
+          `stored anywhere else. Fix that and plan again to get one that can be applied.` +
+          regressionWarning,
+      };
+      return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
+    }
 
     const report = {
       ok: true,
@@ -613,7 +635,12 @@ server.tool(
       return { content: [{ type: "text", text: `Refusing to apply: ${error.message}` }], isError: true };
     }
 
-    const found = lookupPlan(plan_id);
+    let found;
+    try {
+      found = lookupPlan(plan_id);
+    } catch (error) {
+      return { content: [{ type: "text", text: `Refusing to apply: the plan store cannot be used: ${error.message}` }], isError: true };
+    }
     if (!found) {
       return {
         content: [

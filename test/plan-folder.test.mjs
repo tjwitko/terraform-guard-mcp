@@ -137,6 +137,26 @@ test("the plan is made in a folder of its own, mode 0700, under TMPDIR, and the 
   }
 });
 
+// The scan's result stands; only the plan to apply is missing.
+test("a clean plan that cannot be kept gives the scan's result, no planId, and why", async () => {
+  const s = setup();
+  try {
+    const { HOME, ...withoutHome } = s.env;
+    const closed = path.join(s.root, "closed");
+    mkdirSync(closed, { mode: 0o500 });
+    for (const [env, why] of [[withoutHome, /HOME is not set/], [{ ...s.env, HOME: closed }, /EACCES/]]) {
+      const report = await planOnce(env);
+      assert.deepEqual([report.ok, report.planScanned, report.planId, report.applyable], [true, true, null, false]);
+      assert.match(report.planNotKept, why);
+      assert.match(report.message, /Scanned clean: 0 violations/);
+      assert.match(report.message, why);
+    }
+    assert.deepEqual(readdirSync(s.tmp), []);
+  } finally {
+    s.done();
+  }
+});
+
 test("without a TMPDIR it is a folder of its own in the system's temporary directory", async () => {
   const s = setup();
   try {

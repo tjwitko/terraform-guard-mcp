@@ -114,3 +114,18 @@ test("an entry that is a link, or holds one, is not applied, and what it points 
     assert.ok(existsSync(target));
   }
 });
+
+test("a plan store that cannot be used is a refusal that says so, and terraform is not started", async () => {
+  const id = stored();
+  renameSync(STORE, `${STORE}.aside`);
+  writeFileSync(STORE, "a file where the folder should be");
+  try {
+    const r = await apply(id);
+    assert.deepEqual([r.refused, r.ran], [true, ""]);
+    assert.match(r.text, /^Refusing to apply: the plan store cannot be used: ENOTDIR/);
+  } finally {
+    rmSync(STORE);
+    renameSync(`${STORE}.aside`, STORE);
+  }
+  assert.equal((await apply(id)).refused, false, "and the plan is still there afterwards");
+});
