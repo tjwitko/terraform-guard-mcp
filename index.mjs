@@ -10,7 +10,7 @@ import { randomUUID } from "crypto";
 
 import { resolveWorkingDir } from "./lib/paths.mjs";
 import {
-  checkTerraformInstalled,
+  terraformUnavailableReason,
   needsInit,
   terraformInitNoBackend,
   terraformInit,
@@ -281,17 +281,8 @@ server.tool(
       }
     }
 
-    if (!checkTerraformInstalled()) {
-      return {
-        content: [
-          {
-            type: "text",
-            text: "terraform is not installed or not on PATH. Install it with `brew install hashicorp/tap/terraform` and retry.",
-          },
-        ],
-        isError: true,
-      };
-    }
+    const unavailable = terraformUnavailableReason();
+    if (unavailable) return { content: [{ type: "text", text: unavailable }], isError: true };
 
     if (needsInit(resolvedDir)) {
       const init = terraformInit(resolvedDir);
