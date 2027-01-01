@@ -29,7 +29,7 @@ import { findRemovedResources } from "./lib/resource-census.mjs";
 import { moduleArgumentHint } from "./lib/module-interface.mjs";
 import { describeInitFailure, initFailureText } from "./lib/init-failure.mjs";
 import { makePlanFolder, removePlanFolder } from "./lib/plan-folder.mjs";
-import { storePlan, lookupPlan, consumePlan } from "./lib/plan-store.mjs";
+import { PLAN_ID, storePlan, lookupPlan, consumePlan } from "./lib/plan-store.mjs";
 import { formatRefusalMessage, worstSeverity } from "./lib/format.mjs";
 import { evaluate } from "./rules/engine.mjs";
 import { PROVIDER_PACKS } from "./rules/index.mjs";
@@ -597,7 +597,10 @@ server.tool(
     "expires after a short TTL. Terraform's own plan-file staleness check also refuses if the " +
     "working directory changed since the plan was generated, as a second layer of defense.",
   {
-    plan_id: z.string().describe("planId returned by a prior clean terraform_plan call."),
+    plan_id: z
+      .string()
+      .regex(PLAN_ID, "not a planId: pass the one terraform_plan returned, unchanged")
+      .describe("planId returned by a prior clean terraform_plan call."),
     working_dir: z
       .string()
       .describe("Must match the working_dir used for the terraform_plan call that produced plan_id."),

@@ -75,8 +75,9 @@ Runs a real `terraform plan`, scans the result, and either:
 
 ### `terraform_apply(plan_id, working_dir)`
 
-Applies exactly the stored plan. Refuses an id that is unknown, expired, already consumed, or
-scanned against a different `working_dir`. **Single-use**: the entry is deleted the moment the call
+Applies exactly the stored plan. `plan_id` is taken only in the form `terraform_plan` gives, a lower-case
+UUID and nothing else, and names a folder of the plan store that holds the plan as a file, not as a link.
+Refuses an id that is unknown, expired, already consumed, or scanned against a different `working_dir`. **Single-use**: the entry is deleted the moment the call
 resolves, success or failure, so a `planId` can never be replayed.
 
 ---
@@ -295,6 +296,10 @@ sequence showed it.
 
 - **A raw shell bypasses the tools.** Credential scoping is the answer to that; a local permission
   rule is not — `bash -c "terraform apply"` defeats a text matcher.
+- **The plan store is trusted.** It is under `~/Library/Application Support/terraform-guard-mcp/plans`, and
+  the server cannot tell an entry it wrote from one written there by another process of the same user.
+  Someone who can write in that folder is out of reach of `terraform_apply`'s checks, so keep it out of what
+  an agent may write.
 - **Terraform's own staleness check guards concurrent state changes, not source edits.** Verified
   directly: editing a `.tf` file between plan and apply does *not* trigger it, because the saved plan
   is a self-contained snapshot. Always take a fresh `planId` if the config may have changed.
