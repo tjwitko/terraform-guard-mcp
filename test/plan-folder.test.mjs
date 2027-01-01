@@ -248,24 +248,36 @@ test("two calls to one server are made one after the other", async () => {
   }
 });
 
-const ignoresCase = existsSync(SERVER.toUpperCase());
-test("a TMPDIR in the project is seen there in whatever case either is written", { skip: ignoresCase ? false : "this disk minds the case of letters" }, async () => {
+// Whether two spellings are one folder is the disk's to say, so each kind of disk has its own half of this.
+test("a TMPDIR that is the project's in another letter case is judged by what the disk makes of it", async () => {
   const s = setup();
   try {
     const inProject = path.join(s.proj, "tmp");
     mkdirSync(inProject);
     const other = (p) => path.join(path.dirname(p), path.basename(p).toUpperCase());
     const shouted = path.join(other(s.proj), "tmp");
-    for (const [what, env] of [
-      ["TMPDIR", { TMPDIR: shouted }],
-      ["the root", { TMPDIR: inProject, TF_WORKING_ROOT: path.join(other(s.root), path.relative(s.root, s.env.TF_WORKING_ROOT)) }],
-    ]) {
+    const refused = async (env, why) => {
       const report = await planOnce({ ...s.env, ...env });
-      assert.equal(report.unscannableReason, "no-plan-folder", what);
-      assert.match(report.message, /inside the project/, what);
+      assert.equal(report.unscannableReason, "no-plan-folder");
+      assert.match(report.message, /cannot be used for the plan file/);
+      assert.match(report.message, why);
+      assert.deepEqual(s.lines(), [], "terraform plan was never started");
+    };
+    if (existsSync(shouted)) {
+      // One folder: it is in the project, whichever of the two is written in other letters.
+      await refused({ TMPDIR: shouted }, /inside the project/);
+      const root = path.join(other(s.root), path.relative(s.root, s.env.TF_WORKING_ROOT));
+      await refused({ TMPDIR: inProject, TF_WORKING_ROOT: root }, /inside the project/);
+    } else {
+      // Two names: one that is not there, and then a folder beside the project, which is as good as any.
+      await refused({ TMPDIR: shouted }, /ENOENT/);
+      mkdirSync(shouted, { recursive: true });
+      const report = await planOnce({ ...s.env, TMPDIR: shouted });
+      assert.equal(report.ok, true, report.message);
+      assert.ok(s.lines().length > 0, "terraform plan was started");
+      assert.deepEqual(readdirSync(shouted), []);
     }
     assert.deepEqual(readdirSync(inProject), []);
-    assert.deepEqual(s.lines(), [], "terraform plan was never started");
   } finally {
     s.done();
   }
