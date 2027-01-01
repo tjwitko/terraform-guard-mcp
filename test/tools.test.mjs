@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import path from "path";
 import os from "os";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { fileURLToPath } from "url";
 
 import { resolveWorkingDir } from "../lib/paths.mjs";
+import { terraformUnavailableReason } from "../lib/terraform-cli.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = path.resolve(__dirname, "..", "index.mjs");
@@ -112,7 +113,7 @@ function fakeTerraform(dir) {
     script,
     `#!/bin/sh
 case "$1" in
-  version) echo "Terraform v1.15.8"; exit 0 ;;
+  version) echo "Terraform v1.15.8"; [ -z "$TF_FAKE_VERSION_OUTPUT" ] || cat "$TF_FAKE_VERSION_OUTPUT"; exit 0 ;;
   init) echo "GIT_TERMINAL_PROMPT=$GIT_TERMINAL_PROMPT" >> "$TF_FAKE_LOG"; mkdir -p .terraform/modules; cat "$TF_FAKE_INIT_OUTPUT" >&2; exit 1 ;;
   validate)
     if [ "$2" = "-json" ]; then echo '{"valid":false,"diagnostics":[{"severity":"error","summary":"Module not installed","detail":"This module is not yet installed. Run \\"terraform init\\" to install all modules required by this configuration.","range":{"filename":"main.tf","start":{"line":1}}}]}'; exit 1; fi
@@ -191,6 +192,52 @@ test("terraform_validate names the host and the credential when init fails", asy
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// `terraform version` lists every provider in the current directory's lock file. However long that
+// list is, terraform is installed, and the plan goes on to init.
+test("terraform_plan goes on to init when terraform version prints more than spawnSync buffers", async () => {
+  const { root, env } = privateModuleProject();
+  try {
+    const long = path.join(root, "version-output.txt");
+    writeFileSync(long, "+ provider registry.terraform.io/hashicorp/aws v6.0.0\n".repeat(40_000));
+    const msg = await callTool("terraform_plan", { working_dir: "proj" }, { root, env: { ...env, TF_FAKE_VERSION_OUTPUT: long } });
+    const text = textOf(msg);
+    assert.doesNotMatch(text, /not installed or not on PATH/);
+    assert.equal(JSON.parse(text).unscannableReason, "init-failed");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Both are failures to start. Only the second has a cause worth naming: the file is there.
+test("terraform_plan tells a missing terraform from one on PATH that cannot be started", async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "tfguard-tools-"));
+  try {
+    mkdirSync(path.join(root, "proj"));
+    mkdirSync(path.join(root, "bin"));
+    const env = { PATH: path.join(root, "bin") };
+    const missing = await callTool("terraform_plan", { working_dir: "proj" }, { root, env });
+    assert.equal(missing.result.isError, true);
+    assert.match(textOf(missing), /^terraform is not installed or not on PATH\. Install it with/);
+
+    writeFileSync(path.join(root, "bin", "terraform"), "not a program\n", { mode: 0o644 });
+    const unstartable = await callTool("terraform_plan", { working_dir: "proj" }, { root, env });
+    assert.equal(unstartable.result.isError, true);
+    assert.match(textOf(unstartable), /not installed or not on PATH \(spawnSync terraform EACCES\)/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// A real spawnSync error from a process that did start, made with node standing in for terraform.
+test("an error from a terraform that did start is named as itself, not as terraform missing", () => {
+  const started = spawnSync(process.execPath, ["-e", "process.stdout.write('x'.repeat(1000))"], { maxBuffer: 10 });
+  assert.equal(started.error.code, "ENOBUFS");
+  const reason = terraformUnavailableReason(started);
+  assert.match(reason, /ENOBUFS/);
+  assert.doesNotMatch(reason, /not installed|brew install/);
+  assert.equal(terraformUnavailableReason(spawnSync(process.execPath, ["-e", ""])), null);
 });
 
 // A company proxy is how this machine reaches its registry; the server used to delete it.
