@@ -11,8 +11,8 @@ re-plan internally from inside `terraform_apply`.
 
 Calling model → `terraform_plan` → `terraform init`/`plan`/`show -json` (real `terraform`
 binary, real provider) → rule engine (`rules/engine.mjs` + `rules/aws.mjs`) → clean plans get
-copied into a server-side plan store (`lib/plan-store.mjs`, keyed by a random UUID) and the tmp
-plan file is deleted; violating plans never get a `planId` and are refused with an itemized
+copied into a server-side plan store (`lib/plan-store.mjs`, keyed by a random UUID) and the folder
+the plan was made in is removed (`lib/plan-folder.mjs`); violating plans never get a `planId` and are refused with an itemized
 list. `terraform_apply` looks up a `planId` in that store — nowhere else — and runs
 `terraform apply <that exact file>`.
 
@@ -26,8 +26,10 @@ don't go through its own tool.
 - `index.mjs` — server bootstrap, env sanitization, the two tool registrations
 - `lib/paths.mjs` — `resolveWorkingDir()`, `TF_WORKING_ROOT` containment (same shape as
   dep-audit-mcp's `resolveScanPath`)
-- `lib/terraform-cli.mjs` — `spawnSync` wrappers for `terraform version/init/plan/show/apply`,
+- `lib/terraform-cli.mjs` — wrappers for `terraform version/init/plan/show/apply`,
   no `shell: true` anywhere
+- `lib/plan-folder.mjs` — the folder a plan file is made in: mode 0700, under `TMPDIR`, removed at the end
+  of the call or by a signal
 - `lib/plan-store.mjs` — **the enforcement-critical file.** Plan-id issuance, on-disk storage
   under `~/Library/Application Support/terraform-guard-mcp/plans/`, TTL, single-use consumption.
   This is what makes "block insecure applies" a real guarantee instead of an advisory check —
@@ -132,6 +134,13 @@ before any real API call happens.
   shows up. This server passes cloud credentials through to `terraform` by design; sanitization
   here is about not leaking *unrelated* secrets from the parent process, not about denying
   `terraform` what it needs.
+- **`plan` and `show` run without blocking the server; everything else is `spawnSync`.** While a plan file
+  exists a signal has to be able to remove it, and no handler runs during `spawnSync`. MCP clients end a
+  server by closing its input, then SIGTERM, then SIGKILL two seconds later, so the handler does not wait for
+  terraform: it removes the folder and the scan-only override, passes the signal on and ends. The handlers
+  exist only while the folder does; installed for good, they would hold off a SIGTERM for as long as an
+  `init` runs. And `inTurn()` keeps calls one at a time, which blocking used to do: without it the first of
+  two plans in one directory to end would remove the override the other still needs.
 - **`TFGUARD_` is its own sanitization prefix, and it has to be.** `/^TF_/` does NOT match
   `TFGUARD_` — that regex requires the underscore immediately after `TF`. Before this was
   explicitly added to `PREFIX_ALLOWLIST`, every `TFGUARD_*` var would have been silently deleted
