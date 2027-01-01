@@ -32,6 +32,8 @@ don't go through its own tool.
   of the call or by a signal
 - `lib/plan-store.mjs` — **the enforcement-critical file.** Plan-id issuance, on-disk storage
   under `~/Library/Application Support/terraform-guard-mcp/plans/`, TTL, single-use consumption.
+  A `planId` is taken only as the whole of `PLAN_ID`, in the tool's input and again in `lookupPlan` and
+  `consumePlan`, before the store is touched or swept; an entry is a real folder with real files.
   This is what makes "block insecure applies" a real guarantee instead of an advisory check —
   read this file before touching anything else if you're auditing the security model.
 - `lib/aws-credentials.mjs` — STS AssumeRole for credential scoping (see "Things to know")
