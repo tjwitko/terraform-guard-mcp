@@ -4,9 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import path from "path";
-import os from "os";
 import { existsSync, readFileSync } from "fs";
-import { randomUUID } from "crypto";
 
 import { resolveWorkingDir } from "./lib/paths.mjs";
 import {
@@ -21,7 +19,7 @@ import {
   terraformShowJson,
   terraformApply,
   buildApplyEnv,
-  safeUnlink,
+  stopTerraform,
 } from "./lib/terraform-cli.mjs";
 import { assumeApplyRole, isScopedCredentialsConfigured } from "./lib/aws-credentials.mjs";
 import { scanTerraformSources } from "./lib/source-scan.mjs";
@@ -30,6 +28,7 @@ import { placeholderJudged } from "./lib/placeholder-judged.mjs";
 import { findRemovedResources } from "./lib/resource-census.mjs";
 import { moduleArgumentHint } from "./lib/module-interface.mjs";
 import { describeInitFailure, initFailureText } from "./lib/init-failure.mjs";
+import { makePlanFolder, removePlanFolder } from "./lib/plan-folder.mjs";
 import { storePlan, lookupPlan, consumePlan } from "./lib/plan-store.mjs";
 import { formatRefusalMessage, worstSeverity } from "./lib/format.mjs";
 import { evaluate } from "./rules/engine.mjs";
@@ -53,9 +52,12 @@ import { PROVIDER_PACKS } from "./rules/index.mjs";
 // ones; git, for a `git::` source over SSH, the agent socket. Deleted, `terraform init` behind a
 // company proxy could not reach the registry that the user's own shell reached, and the failure
 // read as the host being down.
+// TMPDIR is where the plan file is made (lib/plan-folder.mjs), and where terraform puts its own temporary
+// files: on macOS the user's private directory.
 const EXACT_ALLOWLIST = [
   "PATH",
   "HOME",
+  "TMPDIR",
   "HTTPS_PROXY",
   "HTTP_PROXY",
   "NO_PROXY",
@@ -89,6 +91,42 @@ const server = new McpServer({
   name: "terraform-guard",
   version: VERSION,
 });
+
+// One tool call at a time. Two at once in one directory would share its .terraform and the scan-only
+// override file, and the first to end would take the override from the other. The folder of a plan is
+// removed here, so every way out of a call goes through it, a throw among them.
+let lastCall = Promise.resolve();
+function inTurn(handler) {
+  return (args) => {
+    const call = lastCall.then(() => handler(args)).finally(removePlanFolder);
+    lastCall = call.catch(() => {});
+    return call;
+  };
+}
+
+// The refusal for a plan that had no place to be written to. Nothing in the configuration caused it, which
+// `environment: true` says, as initFailure's does.
+function noPlanFolder(resolvedDir, error, regressionWarning) {
+  const sourceFindings = scanTerraformSources(resolvedDir);
+  const report = {
+    ok: false,
+    workingDir: resolvedDir,
+    planScanned: false,
+    unscannableReason: "no-plan-folder",
+    environment: true,
+    violationCount: sourceFindings.length,
+    worstSeverity: sourceFindings.length ? worstSeverity(sourceFindings) : null,
+    violations: sourceFindings,
+    message:
+      `Could not run: ${error.message} No plan was made and THE PLAN-BASED SECURITY RULES DID NOT RUN. ` +
+      `Treat this configuration as unscanned, not as clean; this is not a defect in it.` +
+      (sourceFindings.length
+        ? `\n\nThe source scan DID find ${sourceFindings.length} issue(s):\n${formatRefusalMessage(sourceFindings)}`
+        : `\n\nThe source scan found no issues in the patterns it can check without a plan.`) +
+      regressionWarning,
+  };
+  return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }], isError: true };
+}
 
 // Cheap syntax and schema checking, with no plan, no credentials and no backend. Added because the
 // expensive path was unreachable: across a three-run series with an unchanged gate, two runs never
@@ -141,7 +179,7 @@ server.tool(
       .string()
       .describe("Path to the Terraform root module, relative to this server's working root or absolute within it."),
   },
-  async ({ working_dir }) => {
+  inTurn(async ({ working_dir }) => {
     let resolvedDir;
     try {
       resolvedDir = resolveWorkingDir(working_dir, WORKING_ROOT);
@@ -236,7 +274,7 @@ server.tool(
         },
       ],
     };
-  }
+  })
 );
 
 server.tool(
@@ -260,7 +298,7 @@ server.tool(
       .optional()
       .describe("Optional .tfvars file path, relative to working_dir, passed as -var-file."),
   },
-  async ({ working_dir, var_file }) => {
+  inTurn(async ({ working_dir, var_file }) => {
     let resolvedDir;
     try {
       resolvedDir = resolveWorkingDir(working_dir, WORKING_ROOT);
@@ -358,7 +396,16 @@ server.tool(
       };
     }
 
-    const tmpPlanPath = path.join(os.tmpdir(), `tfguard-${randomUUID()}.tfplan`);
+    let tmpPlanPath;
+    try {
+      const folder = makePlanFolder(resolvedDir, (signal) => {
+        removeScanOverride(resolvedDir);
+        stopTerraform(signal);
+      });
+      tmpPlanPath = path.join(folder, "plan.tfplan");
+    } catch (error) {
+      return noPlanFolder(resolvedDir, error, regressionWarning);
+    }
     // Supply whatever this configuration needs in order to plan at all, and remember that we did.
     // Sixteen agent runs produced sixteen unscanned deliverables: four blocked on a required
     // variable with no value, two on the machine having no cloud account. Neither is a property of
@@ -372,12 +419,11 @@ server.tool(
     let plan;
     try {
       if (inputs.injectedCredentials) writeScanOverride(resolvedDir, inputs.providers);
-      plan = terraformPlan(resolvedDir, tmpPlanPath, varFileArg, planEnv);
+      plan = await terraformPlan(resolvedDir, tmpPlanPath, varFileArg, planEnv);
     } finally {
       removeScanOverride(resolvedDir);
     }
     if (plan.status !== 0 || !existsSync(tmpPlanPath)) {
-      safeUnlink(tmpPlanPath);
       const output = (plan.stderr || plan.stdout || "").slice(0, 4000);
       // A credentials failure is not a clean bill of health, and it used to read like one: the
       // caller saw "plan failed", treated it as an environment problem, and moved on believing
@@ -429,9 +475,8 @@ server.tool(
 
     let planJson;
     try {
-      planJson = terraformShowJson(resolvedDir, tmpPlanPath);
+      planJson = await terraformShowJson(resolvedDir, tmpPlanPath);
     } catch (error) {
-      safeUnlink(tmpPlanPath);
       return { content: [{ type: "text", text: `Refusing to plan-approve: ${error.message}` }], isError: true };
     }
 
@@ -465,8 +510,7 @@ server.tool(
     if (violations.length > 0) {
       // Never persisted for apply — the whole enforcement guarantee rests on there being no
       // path from "scan found violations" to "a plan file exists that terraform_apply could
-      // reach," not even a stale/unused one left on disk.
-      safeUnlink(tmpPlanPath);
+      // reach," not even a stale/unused one left on disk: inTurn() removes its folder.
       const report = {
         ok: false,
         workingDir: resolvedDir,
@@ -487,7 +531,6 @@ server.tool(
     // literally "tfguard-scan-placeholder-01". No planId is issued, which leaves the plan->apply
     // chokepoint exactly as strict as it was while letting every rule finally run.
     if (inputs.scanOnly) {
-      safeUnlink(tmpPlanPath);
       const supplied = [
         inputs.injectedVariables.length
           ? `values for ${inputs.injectedVariables.length} variable(s) with no value of their own ` +
@@ -523,7 +566,6 @@ server.tool(
     }
 
     const meta = storePlan({ planFilePath: tmpPlanPath, workingDir: resolvedDir, resourceSummary });
-    safeUnlink(tmpPlanPath); // storePlan copies it into the store; the tmp original is redundant now
 
     const report = {
       ok: true,
@@ -543,7 +585,7 @@ server.tool(
         regressionWarning,
     };
     return { content: [{ type: "text", text: JSON.stringify(report, null, 2) }] };
-  }
+  })
 );
 
 server.tool(
@@ -560,7 +602,7 @@ server.tool(
       .string()
       .describe("Must match the working_dir used for the terraform_plan call that produced plan_id."),
   },
-  async ({ plan_id, working_dir }) => {
+  inTurn(async ({ plan_id, working_dir }) => {
     let resolvedDir;
     try {
       resolvedDir = resolveWorkingDir(working_dir, WORKING_ROOT);
@@ -658,7 +700,7 @@ server.tool(
     }
 
     return { content: [{ type: "text", text: (apply.stdout || "Apply completed.") + note }] };
-  }
+  })
 );
 
 async function main() {

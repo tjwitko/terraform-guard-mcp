@@ -233,13 +233,14 @@ agent's shell can read too.
 | variable | default | purpose |
 |---|---|---|
 | `TF_WORKING_ROOT` | the process's working directory at startup | `working_dir` and `var_file` must exist and their real paths, after symlinks, must be inside it |
+| `TMPDIR` | `/tmp` | where the folder for the plan file is made; it must exist, be writable and be outside the project |
 | `TF_PLAN_TTL_SECONDS` | `900` | how long a `planId` stays valid |
 | `TFGUARD_APPLY_ROLE_ARN` | — | enables credential scoping |
 | `TFGUARD_EXTERNAL_ID` | — | matched against the role's trust policy |
 | `TFGUARD_SESSION_DURATION` | `900` | STS session length |
 
 Environment sanitization here is **prefix-based** (`AWS_*`, `ARM_*`, `AZURE_*`, `GOOGLE_*`,
-`GCLOUD_*`, `TF_*`, `TFGUARD_*`, plus `PATH`, `HOME`, the proxy variables `HTTPS_PROXY`,
+`GCLOUD_*`, `TF_*`, `TFGUARD_*`, plus `PATH`, `HOME`, `TMPDIR`, the proxy variables `HTTPS_PROXY`,
 `HTTP_PROXY` and `NO_PROXY` in either case, `SSL_CERT_FILE`, `SSL_CERT_DIR` and `SSH_AUTH_SOCK`)
 rather than the exact-name allowlist the sibling servers use. Terraform genuinely needs whatever cloud
 credentials your setup relies on, and those cannot be enumerated in advance; and behind a company
@@ -259,6 +260,13 @@ period in the host written as `_` and each hyphen as `__` (`TF_TOKEN_artifactory
 a `credentials "<host>" { token = "..." }` block to the Terraform CLI configuration. For a `git::`
 source it is a git credential for that host. Until init succeeds, no plan-based rule runs, and the
 response says the configuration is unscanned; the source scan, which needs no init, still runs.
+
+**The plan file is made in a folder of its own**, with mode 0700, under `TMPDIR`. The folder is removed when
+the call ends, whether the plan was clean, refused or failed, and when SIGTERM, SIGINT or SIGHUP ends the
+server, which also stops the running `terraform`. SIGKILL cannot be caught: after one the folder stays, open
+to your user only, until the system clears its temporary directory. When `TMPDIR` cannot be used, no plan is
+made anywhere else: the answer has `planScanned: false`, `unscannableReason: "no-plan-folder"` and
+`environment: true`. Calls to one server run one at a time.
 
 The plan store lives on disk under `~/Library/Application Support/terraform-guard-mcp/`, because an
 MCP stdio server can be restarted by its client mid-session and losing an approved-but-unapplied
