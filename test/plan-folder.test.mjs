@@ -248,6 +248,29 @@ test("two calls to one server are made one after the other", async () => {
   }
 });
 
+const ignoresCase = existsSync(SERVER.toUpperCase());
+test("a TMPDIR in the project is seen there in whatever case either is written", { skip: ignoresCase ? false : "this disk minds the case of letters" }, async () => {
+  const s = setup();
+  try {
+    const inProject = path.join(s.proj, "tmp");
+    mkdirSync(inProject);
+    const other = (p) => path.join(path.dirname(p), path.basename(p).toUpperCase());
+    const shouted = path.join(other(s.proj), "tmp");
+    for (const [what, env] of [
+      ["TMPDIR", { TMPDIR: shouted }],
+      ["the root", { TMPDIR: inProject, TF_WORKING_ROOT: path.join(other(s.root), path.relative(s.root, s.env.TF_WORKING_ROOT)) }],
+    ]) {
+      const report = await planOnce({ ...s.env, ...env });
+      assert.equal(report.unscannableReason, "no-plan-folder", what);
+      assert.match(report.message, /inside the project/, what);
+    }
+    assert.deepEqual(readdirSync(inProject), []);
+    assert.deepEqual(s.lines(), [], "terraform plan was never started");
+  } finally {
+    s.done();
+  }
+});
+
 test("a TMPDIR that cannot be used is a check that could not run, and no plan is made elsewhere", async () => {
   const s = setup();
   try {
