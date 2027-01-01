@@ -137,6 +137,26 @@ test("the plan is made in a folder of its own, mode 0700, under TMPDIR, and the 
   }
 });
 
+// The scan's result stands; only the plan to apply is missing.
+test("a clean plan that cannot be kept gives the scan's result, no planId, and why", async () => {
+  const s = setup();
+  try {
+    const { HOME, ...withoutHome } = s.env;
+    const closed = path.join(s.root, "closed");
+    mkdirSync(closed, { mode: 0o500 });
+    for (const [env, why] of [[withoutHome, /HOME is not set/], [{ ...s.env, HOME: closed }, /EACCES/]]) {
+      const report = await planOnce(env);
+      assert.deepEqual([report.ok, report.planScanned, report.planId, report.applyable], [true, true, null, false]);
+      assert.match(report.planNotKept, why);
+      assert.match(report.message, /Scanned clean: 0 violations/);
+      assert.match(report.message, why);
+    }
+    assert.deepEqual(readdirSync(s.tmp), []);
+  } finally {
+    s.done();
+  }
+});
+
 test("without a TMPDIR it is a folder of its own in the system's temporary directory", async () => {
   const s = setup();
   try {
@@ -223,6 +243,41 @@ test("two calls to one server are made one after the other", async () => {
     assert.deepEqual(s.lines().map((l) => l.split(" ")[0]), ["begin", "end", "begin", "end"]);
     assert.deepEqual(readdirSync(s.tmp), []);
     assert.deepEqual(readdirSync(s.proj), ["main.tf"]);
+  } finally {
+    s.done();
+  }
+});
+
+// Whether two spellings are one folder is the disk's to say, so each kind of disk has its own half of this.
+test("a TMPDIR that is the project's in another letter case is judged by what the disk makes of it", async () => {
+  const s = setup();
+  try {
+    const inProject = path.join(s.proj, "tmp");
+    mkdirSync(inProject);
+    const other = (p) => path.join(path.dirname(p), path.basename(p).toUpperCase());
+    const shouted = path.join(other(s.proj), "tmp");
+    const refused = async (env, why) => {
+      const report = await planOnce({ ...s.env, ...env });
+      assert.equal(report.unscannableReason, "no-plan-folder");
+      assert.match(report.message, /cannot be used for the plan file/);
+      assert.match(report.message, why);
+      assert.deepEqual(s.lines(), [], "terraform plan was never started");
+    };
+    if (existsSync(shouted)) {
+      // One folder: it is in the project, whichever of the two is written in other letters.
+      await refused({ TMPDIR: shouted }, /inside the project/);
+      const root = path.join(other(s.root), path.relative(s.root, s.env.TF_WORKING_ROOT));
+      await refused({ TMPDIR: inProject, TF_WORKING_ROOT: root }, /inside the project/);
+    } else {
+      // Two names: one that is not there, and then a folder beside the project, which is as good as any.
+      await refused({ TMPDIR: shouted }, /ENOENT/);
+      mkdirSync(shouted, { recursive: true });
+      const report = await planOnce({ ...s.env, TMPDIR: shouted });
+      assert.equal(report.ok, true, report.message);
+      assert.ok(s.lines().length > 0, "terraform plan was started");
+      assert.deepEqual(readdirSync(shouted), []);
+    }
+    assert.deepEqual(readdirSync(inProject), []);
   } finally {
     s.done();
   }

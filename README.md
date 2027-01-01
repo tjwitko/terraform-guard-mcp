@@ -271,7 +271,9 @@ made anywhere else: the answer has `planScanned: false`, `unscannableReason: "no
 
 The plan store lives on disk under `~/Library/Application Support/terraform-guard-mcp/`, because an
 MCP stdio server can be restarted by its client mid-session and losing an approved-but-unapplied
-plan would be a correctness bug. **The rule engine never reads credentials** — only structural
+plan would be a correctness bug. The store's own folder and each plan's have mode 0700, and a plan's files
+0600, also where they were there before. A plan that cannot be kept that way, or any plan when `HOME` is not set, is not stored: the scan's
+result stands, `planId` is `null`, and `planNotKept` says why. **The rule engine never reads credentials** — only structural
 attributes from `resource_changes[]`.
 
 ---
